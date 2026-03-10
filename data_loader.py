@@ -29,8 +29,9 @@ def process_video_to_frames(video_path, output_dir):
     if not cap.isOpened():
         raise ValueError(f"Error opening video file: {video_path}")
 
+    fps = cap.get(cv2.CAP_PROP_FPS)
     frame_count = 0
-    print(f"Extracting frames from {video_path} to {output_dir}...")
+    print(f"Extracting frames from {video_path} to {output_dir} at {fps} FPS...")
     
     while True:
         ret, frame = cap.read()
@@ -44,7 +45,7 @@ def process_video_to_frames(video_path, output_dir):
 
     cap.release()
     print(f"Extraction complete. Total frames saved: {frame_count}")
-    return frame_count
+    return frame_count, fps
 
 class TripletFramesDataset(Dataset):
     """
@@ -107,3 +108,25 @@ def get_dataloader(frames_dir, batch_size=4, num_workers=4, shuffle=True):
     )
     
     return dataloader
+
+def frames_to_video(frames_dir, output_video_path, fps):
+    """
+    Reads PNG frames from a directory and compiles them into an MP4 video.
+    """
+    frame_paths = sorted(glob.glob(os.path.join(frames_dir, "*.png")))
+    if not frame_paths:
+        raise ValueError(f"No PNG frames found in {frames_dir}")
+        
+    first_frame = cv2.imread(frame_paths[0])
+    height, width, layers = first_frame.shape
+    
+    fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+    out = cv2.VideoWriter(output_video_path, fourcc, float(fps), (width, height))
+    
+    print(f"Writing video to {output_video_path} at {fps} FPS...")
+    for path in frame_paths:
+        frame = cv2.imread(path)
+        out.write(frame)
+        
+    out.release()
+    print("Video generation complete.")
