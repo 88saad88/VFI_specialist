@@ -12,6 +12,7 @@ It orchestrates the entire workflow:
 
 import os
 import glob
+import shutil
 import argparse
 import torch
 from torchvision import transforms
@@ -22,7 +23,8 @@ from model import TinyVFINet, train, infer
 def main():
     parser = argparse.ArgumentParser(description="Internal Learning for Video Frame Interpolation")
     parser.add_argument("--video", type=str, required=True, help="Path to the target input video")
-    parser.add_argument("--output_frames_dir", type=str, default="results/frames", help="Directory to save extracted frames")
+    parser.add_argument("--output_frames_dir", type=str, default="data/frames", help="Directory to save extracted frames")
+    parser.add_argument("--output_interleaved_dir", type=str, default="data/interleaved_frames", help="Directory to save interleaved frames")
     parser.add_argument("--output_video", type=str, default="results/output_interpolated.mp4", help="Path to save the final video")
     parser.add_argument("--batch_size", type=int, default=4, help="Batch size for internal learning")
     parser.add_argument("--epochs", type=int, default=10, help="Number of training epochs")
@@ -38,6 +40,15 @@ def main():
     print("\n--- Step 1: Data Preparation ---")
     if not os.path.exists(args.video):
         raise FileNotFoundError(f"Source video not found: {args.video}")
+        
+    # Clean output directories to ensure a fresh start
+    if os.path.exists(args.output_frames_dir):
+        shutil.rmtree(args.output_frames_dir)
+    if os.path.exists(args.output_interleaved_dir):
+        shutil.rmtree(args.output_interleaved_dir)
+        
+    os.makedirs(args.output_frames_dir, exist_ok=True)
+    os.makedirs(args.output_interleaved_dir, exist_ok=True)
         
     num_frames, original_fps = process_video_to_frames(args.video, args.output_frames_dir)
     if num_frames < 3:
@@ -82,8 +93,8 @@ def main():
     # The output video will have double the framerate
     output_fps = original_fps * 2
     
-    # Create a staging directory for the interleaved frames
-    interleaved_dir = os.path.join(os.path.dirname(args.output_frames_dir), "interleaved_frames")
+    # Use the output directory defined in arguments
+    interleaved_dir = args.output_interleaved_dir
     os.makedirs(interleaved_dir, exist_ok=True)
     
     print(f"Generating intermediate frames (from {num_frames} frames to {num_frames*2 - 1})...")
